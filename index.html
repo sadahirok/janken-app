@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#667eea">
+  <meta name="description" content="CPUと対戦するじゃんけんゲーム">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="じゃんけん">
+  <title>じゃんけんゲーム</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    body {
+      min-height: 100%;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background-attachment: fixed;
+      color: #1a1a2e;
+      padding: max(16px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      overscroll-behavior: none;
+      user-select: none;
+    }
+
+    .game {
+      background: #fff;
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+      padding: clamp(24px, 5vw, 40px) clamp(20px, 4vw, 32px);
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 6vw, 2rem);
+      margin-bottom: 8px;
+      color: #4a3f8c;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+    }
+
+    .install-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #eef0ff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      text-align: left;
+      font-size: 0.85rem;
+      color: #4a3f8c;
+    }
+
+    .install-banner.show {
+      display: flex;
+    }
+
+    .install-banner button {
+      flex-shrink: 0;
+      border: none;
+      border-radius: 10px;
+      background: #667eea;
+      color: #fff;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .install-banner .close {
+      background: transparent;
+      color: #888;
+      padding: 4px 8px;
+      font-size: 1.1rem;
+    }
+
+    .scoreboard {
+      display: flex;
+      justify-content: center;
+      gap: clamp(8px, 3vw, 24px);
+      margin-bottom: 24px;
+    }
+
+    .score-item {
+      background: #f4f0ff;
+      border-radius: 16px;
+      padding: 12px clamp(12px, 4vw, 28px);
+      flex: 1;
+      max-width: 120px;
+    }
+
+    .score-item .label {
+      font-size: 0.8rem;
+      color: #666;
+      margin-bottom: 4px;
+    }
+
+    .score-item .value {
+      font-size: clamp(1.5rem, 7vw, 2rem);
+      font-weight: 700;
+      color: #667eea;
+    }
+
+    .score-item.draw .value {
+      color: #888;
+    }
+
+    .battle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(12px, 4vw, 20px);
+      margin-bottom: 24px;
+    }
+
+    .hand {
+      width: clamp(80px, 22vw, 100px);
+      height: clamp(80px, 22vw, 100px);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(2.2rem, 8vw, 3rem);
+      background: #f8f8fc;
+      border: 3px solid #e8e4f8;
+      transition: transform 0.3s ease;
+    }
+
+    .hand.player {
+      border-color: #667eea;
+      background: #eef0ff;
+    }
+
+    .hand.cpu {
+      border-color: #764ba2;
+      background: #f5eef8;
+    }
+
+    .hand.shake {
+      animation: shake 0.5s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-15deg); }
+      75% { transform: rotate(15deg); }
+    }
+
+    .vs {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #aaa;
+    }
+
+    .result {
+      font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+      font-weight: 700;
+      min-height: 2.4rem;
+      margin-bottom: 24px;
+      color: #333;
+      line-height: 1.4;
+    }
+
+    .result.win { color: #2ecc71; }
+    .result.lose { color: #e74c3c; }
+    .result.draw { color: #888; }
+
+    .choices {
+      display: flex;
+      justify-content: center;
+      gap: clamp(10px, 3vw, 16px);
+      margin-bottom: 20px;
+    }
+
+    .choice-btn {
+      width: clamp(80px, 24vw, 96px);
+      height: clamp(80px, 24vw, 96px);
+      border: none;
+      border-radius: 20px;
+      background: #f4f0ff;
+      font-size: clamp(2rem, 8vw, 2.5rem);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+      touch-action: manipulation;
+    }
+
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.92);
+      background: #e8e4ff;
+    }
+
+    @media (hover: hover) {
+      .choice-btn:hover:not(:disabled) {
+        transform: translateY(-4px);
+        background: #e8e4ff;
+        box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+      }
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .choice-label {
+      font-size: 0.75rem;
+      color: #888;
+      margin-top: 6px;
+    }
+
+    .choice-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .reset-btn {
+      background: none;
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      padding: 12px 24px;
+      font-size: 0.9rem;
+      color: #666;
+      cursor: pointer;
+      touch-action: manipulation;
+      min-height: 44px;
+    }
+
+    .reset-btn:active {
+      border-color: #667eea;
+      color: #667eea;
+    }
+
+    .hand-label {
+      font-size: 0.8rem;
+      color: #888;
+      margin-bottom: 8px;
+    }
+
+    .hint {
+      margin-top: 16px;
+      font-size: 0.75rem;
+      color: #aaa;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <h1>✊ じゃんけん ✋</h1>
+    <p class="subtitle">手を選んで対戦しよう！</p>
+
+    <div class="install-banner" id="install-banner">
+      <span>ホーム画面に追加するとアプリのように使えます</span>
+      <button id="install-btn">追加</button>
+      <button class="close" id="install-close" aria-label="閉じる">×</button>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score-item">
+        <div class="label">あなた</div>
+        <div class="value" id="player-score">0</div>
+      </div>
+      <div class="score-item draw">
+        <div class="label">あいこ</div>
+        <div class="value" id="draw-score">0</div>
+      </div>
+      <div class="score-item">
+        <div class="label">CPU</div>
+        <div class="value" id="cpu-score">0</div>
+      </div>
+    </div>
+
+    <div class="battle">
+      <div>
+        <div class="hand-label">あなた</div>
+        <div class="hand player" id="player-hand">❓</div>
+      </div>
+      <div class="vs">VS</div>
+      <div>
+        <div class="hand-label">CPU</div>
+        <div class="hand cpu" id="cpu-hand">❓</div>
+      </div>
+    </div>
+
+    <div class="result" id="result">手を選んでください</div>
+
+    <div class="choices">
+      <div class="choice-wrap">
+        <button class="choice-btn" data-choice="rock" aria-label="グー">✊</button>
+        <span class="choice-label">グー</span>
+      </div>
+      <div class="choice-wrap">
+        <button class="choice-btn" data-choice="paper" aria-label="パー">✋</button>
+        <span class="choice-label">パー</span>
+      </div>
+      <div class="choice-wrap">
+        <button class="choice-btn" data-choice="scissors" aria-label="チョキ">✌️</button>
+        <span class="choice-label">チョキ</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="reset-btn" id="reset-btn">スコアをリセット</button>
+    </div>
+
+    <p class="hint" id="access-hint"></p>
+  </div>
+
+  <script>
+    const HANDS = {
+      rock: { emoji: "✊", label: "グー" },
+      paper: { emoji: "✋", label: "パー" },
+      scissors: { emoji: "✌️", label: "チョキ" },
+    };
+
+    const CHOICES = ["rock", "paper", "scissors"];
+    const WINS = { rock: "scissors", paper: "rock", scissors: "paper" };
+    const SCORE_KEY = "janken-scores";
+
+    let scores = loadScores();
+    let playing = false;
+    let deferredPrompt = null;
+
+    const playerHandEl = document.getElementById("player-hand");
+    const cpuHandEl = document.getElementById("cpu-hand");
+    const resultEl = document.getElementById("result");
+    const playerScoreEl = document.getElementById("player-score");
+    const cpuScoreEl = document.getElementById("cpu-score");
+    const drawScoreEl = document.getElementById("draw-score");
+    const choiceBtns = document.querySelectorAll(".choice-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const installBanner = document.getElementById("install-banner");
+    const installBtn = document.getElementById("install-btn");
+    const installClose = document.getElementById("install-close");
+    const accessHint = document.getElementById("access-hint");
+
+    function loadScores() {
+      try {
+        const saved = localStorage.getItem(SCORE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (_) {}
+      return { player: 0, cpu: 0, draw: 0 };
+    }
+
+    function saveScores() {
+      localStorage.setItem(SCORE_KEY, JSON.stringify(scores));
+    }
+
+    function getCpuChoice() {
+      return CHOICES[Math.floor(Math.random() * CHOICES.length)];
+    }
+
+    function judge(player, cpu) {
+      if (player === cpu) return "draw";
+      return WINS[player] === cpu ? "win" : "lose";
+    }
+
+    function updateScoreboard() {
+      playerScoreEl.textContent = scores.player;
+      cpuScoreEl.textContent = scores.cpu;
+      drawScoreEl.textContent = scores.draw;
+    }
+
+    function setButtonsDisabled(disabled) {
+      choiceBtns.forEach((btn) => (btn.disabled = disabled));
+    }
+
+    async function play(playerChoice) {
+      if (playing) return;
+      playing = true;
+      setButtonsDisabled(true);
+
+      playerHandEl.textContent = HANDS[playerChoice].emoji;
+      cpuHandEl.textContent = "❓";
+      resultEl.textContent = "じゃんけん…";
+      resultEl.className = "result";
+
+      playerHandEl.classList.add("shake");
+      cpuHandEl.classList.add("shake");
+
+      await new Promise((r) => setTimeout(r, 600));
+
+      playerHandEl.classList.remove("shake");
+      cpuHandEl.classList.remove("shake");
+
+      const cpuChoice = getCpuChoice();
+      cpuHandEl.textContent = HANDS[cpuChoice].emoji;
+
+      const outcome = judge(playerChoice, cpuChoice);
+
+      if (outcome === "win") {
+        scores.player++;
+        resultEl.textContent = `勝ち！ ${HANDS[playerChoice].label} vs ${HANDS[cpuChoice].label}`;
+        resultEl.className = "result win";
+      } else if (outcome === "lose") {
+        scores.cpu++;
+        resultEl.textContent = `負け… ${HANDS[playerChoice].label} vs ${HANDS[cpuChoice].label}`;
+        resultEl.className = "result lose";
+      } else {
+        scores.draw++;
+        resultEl.textContent = `あいこ！ ${HANDS[playerChoice].label} vs ${HANDS[cpuChoice].label}`;
+        resultEl.className = "result draw";
+      }
+
+      saveScores();
+      updateScoreboard();
+      playing = false;
+      setButtonsDisabled(false);
+    }
+
+    choiceBtns.forEach((btn) => {
+      btn.addEventListener("click", () => play(btn.dataset.choice));
+    });
+
+    resetBtn.addEventListener("click", () => {
+      scores = { player: 0, cpu: 0, draw: 0 };
+      saveScores();
+      updateScoreboard();
+      playerHandEl.textContent = "❓";
+      cpuHandEl.textContent = "❓";
+      resultEl.textContent = "手を選んでください";
+      resultEl.className = "result";
+    });
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBanner.classList.add("show");
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBanner.classList.remove("show");
+    });
+
+    installClose.addEventListener("click", () => {
+      installBanner.classList.remove("show");
+    });
+
+    if (window.matchMedia("(display-mode: standalone)").matches) {
+      accessHint.textContent = "アプリとして起動中";
+    } else if (location.hostname.endsWith(".github.io")) {
+      accessHint.textContent = "ブラウザの「共有 → ホーム画面に追加」でアプリ化できます";
+    } else if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      accessHint.textContent = "Safari/Chrome の「共有 → ホーム画面に追加」でアプリ化できます";
+    }
+
+    updateScoreboard();
+
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
